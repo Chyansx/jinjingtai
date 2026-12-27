@@ -61,8 +61,26 @@ exports.run = async ({
   );
   assert.deepEqual(S.personal(), beforePreview);
   await click("编辑记录");
+  const originalTitle = await js(
+    "document.querySelector('.title-input').value",
+  );
+  await fill(".title-input", "临时改动");
+  await check(
+    "a changed title uses the same unsaved state as the leave guard",
+    "document.querySelector('.draft-state')?.innerText==='尚未保存'",
+  );
+  await fill(".title-input", originalTitle);
+  await check(
+    "restoring the title removes the unsaved state without a write",
+    "!document.querySelector('.draft-state')?.textContent",
+  );
+  assert.deepEqual(S.personal(), beforePreview);
   await fill(".title-input", "为折页筛选装帧样纸");
   await click("保存修改");
+  await until(
+    "the saved edit has a receipt with no stale draft marker",
+    "document.querySelector('.save-receipt')?.innerText.includes('修改已保存') && !document.querySelector('.draft-state')",
+  );
   await click("关闭详情");
   await until(
     "editing an earlier entry leaves the reader at its original starting point",
@@ -96,15 +114,27 @@ exports.run = async ({
     "#record-form > label:nth-of-type(3) textarea",
     "和渡船师傅确认照片中的桥名。",
   );
+  await check(
+    "a new unsaved draft cannot display confirmation for the previous record",
+    "document.querySelector('.draft-state')?.innerText==='尚未保存' && !document.querySelector('.save-receipt')",
+  );
   await shot("write");
   await key("Enter", { ctrlKey: true });
   await until(
     "saving the expanded draft shows its result",
     `document.querySelector('.record-title')?.textContent===${JSON.stringify(photo)}`,
   );
+  await check(
+    "the expanded entry is confirmed before continuing",
+    "!!document.querySelector('.save-receipt') && !document.querySelector('.draft-state')",
+  );
   await click("关闭详情");
   const second = "完成西岸步行路线初稿";
   await begin(second);
+  await check(
+    "starting another quick entry immediately retires the last confirmation",
+    "!document.querySelector('.save-receipt')",
+  );
   for (const extra of [
     { isComposing: true },
     { keyCode: 229 },

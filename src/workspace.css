@@ -1534,6 +1534,11 @@ button:disabled svg {
 .drawer-header h2 {
   font-size: 21px;
 }
+.drawer-header .draft-state {
+  margin-right: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
 .drawer-header .icon-button {
   width: 33px;
   height: 34px;

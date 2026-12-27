@@ -30,6 +30,7 @@ export function RecordDrawer(
     | "attach"
     | "changeField"
     | "drawer"
+    | "drawerDirty"
     | "drawerRef"
     | "readerWidth"
     | "setReaderWidth"
@@ -217,6 +218,11 @@ export function RecordDrawer(
           <h2>{drawer.mode === "add" ? "添加记录" : "编辑记录"}</h2>
         )}
         <div>
+          {drawer.mode !== "view" && (
+            <span className="draft-state" role="status">
+              {context.drawerDirty ? "尚未保存" : ""}
+            </span>
+          )}
           {drawer.mode === "view" && !r.supersededDraftBy && (
             <>
               <IconButton label="编辑记录" onClick={editRecord}>

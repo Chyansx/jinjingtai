@@ -326,8 +326,6 @@ export function useWorkspace(session: LibrarySession) {
       focusOriginRef.current = null;
     }
   }, [drawer?.record.id, drawer?.mode, modalOpen]);
-  const editing =
-    (!!drawer && drawer.mode !== "view") || !!noteEdit || !!projectText;
   useEffect(() => {
     try {
       if (!connected && !localStorage.getItem(KEY))
@@ -359,13 +357,22 @@ export function useWorkspace(session: LibrarySession) {
   const savedRecord = notice?.savedRecordId
     ? workContext.recordsById.get(notice.savedRecordId)
     : undefined;
+  // A previous save must never read as confirmation of a new draft. A
+  // successful association has its own destination while its editor unmounts.
+  const editing =
+    (!!drawer && drawer.mode !== "view") ||
+    !!noteEdit ||
+    !!projectText ||
+    !!planEdit ||
+    !!projectForm ||
+    !!featureEditor;
   const dismissReceipt =
     !!notice?.savedOn &&
     (notice.savedOn !== page ||
+      !!libraryFailure ||
+      (editing && !notice.action) ||
       (!!notice.savedRecordId &&
         (!!drawer ||
-          !!noteEdit ||
-          !!libraryFailure ||
           !savedRecord ||
           savedRecord.date !== date ||
           !isReadableRecord(savedRecord))));
@@ -925,7 +932,6 @@ export function useWorkspace(session: LibrarySession) {
     workContext,
     recordDays,
     project,
-    editing,
     notify,
     prepareDay: () => captureSession.prepareDayFor(date),
     inspectDay,
