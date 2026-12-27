@@ -24,7 +24,15 @@ import { historicalNextByProject, periodRange } from "../model";
 import { reviewOffset, type ReviewPeriod } from "../review-navigation";
 import { periodRecordsText, reviewText } from "../review-text";
 import type { WorkspaceContext } from "../useWorkspace";
-import { formatDate } from "../workspace-runtime";
+import { formatDate, nearbyDate } from "../workspace-runtime";
+
+function periodCaption(period: ReviewPeriod, start: string, end: string) {
+  const year = start.slice(0, 4) + "年";
+  if (period === "年") return year;
+  if (period === "月") return year + Number(start.slice(5, 7)) + "月";
+  return `${formatDate(start)} — ${nearbyDate(end, start)}`;
+}
+
 export function RetrospectivePage({
   chooseDate,
   drawer,
@@ -210,7 +218,7 @@ export function RetrospectivePage({
             </IconButton>
             <DateJump
               label="跳转回望日期"
-              caption={`${formatDate(start)} — ${formatDate(end)}`}
+              caption={periodCaption(period, start, end)}
               value={offset === 0 ? today : start}
               maximum={today}
               jump={(target) =>
@@ -246,29 +254,28 @@ export function RetrospectivePage({
               choose={(project) => changeFilters({ project })}
             />
             {period === "年" && (
-              <label>
-                <select
-                  aria-label="定位月份"
-                  value={selectedMonth}
-                  onChange={(e) => {
-                    changeFilters({ month: e.target.value });
-                  }}
-                >
-                  <option value="">全年</option>
-                  {months.map((m) => (
-                    <option value={m} key={m}>
-                      {Number(m.slice(5))}月
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <select
+                aria-label="定位月份"
+                value={selectedMonth}
+                onChange={(e) => {
+                  changeFilters({ month: e.target.value });
+                }}
+              >
+                <option value="">全年</option>
+                {months.map((m) => (
+                  <option value={m} key={m}>
+                    {Number(m.slice(5))}月
+                  </option>
+                ))}
+              </select>
             )}
             <label className="search review-search">
               <MagnifyingGlass aria-hidden="true" />
               <input
                 type="search"
                 aria-label="查找记录"
-                placeholder="查找事项或记录标题"
+                placeholder="查找标题"
+                title="查找事项或记录标题"
                 onKeyDown={(e) => {
                   if (
                     e.key === "Escape" &&
@@ -286,35 +293,35 @@ export function RetrospectivePage({
                 }}
               />
             </label>
-            {filtered && (
-              <button className="text-button" onClick={clearFilters}>
-                清除筛选
-              </button>
-            )}
-            {sequence.length > 0 && !libraryFailure && (
-              <CopyTextButton
-                key={JSON.stringify([
-                  period,
-                  start,
-                  filterProject,
-                  selectedMonth,
-                  search,
-                  newestFirst,
-                ])}
-                label={filtered ? "复制筛选记录" : "复制本期记录"}
-                hint="复制全部匹配事项的记录标题、类型和变化，略去已否定或替代的内容"
-                build={() =>
-                  periodRecordsText(
-                    store,
-                    workContext,
-                    sequence,
-                    { period, start, end },
-                    filtered,
-                  )
-                }
-              />
-            )}
           </div>
+        )}
+        {!panelEditing && filtered && (
+          <button className="text-button" onClick={clearFilters}>
+            清除筛选
+          </button>
+        )}
+        {!panelEditing && sequence.length > 0 && !libraryFailure && (
+          <CopyTextButton
+            key={JSON.stringify([
+              period,
+              start,
+              filterProject,
+              selectedMonth,
+              search,
+              newestFirst,
+            ])}
+            label={filtered ? "复制筛选记录" : "复制本期记录"}
+            hint="复制全部匹配事项的记录标题、类型和变化，略去已否定或替代的内容"
+            build={() =>
+              periodRecordsText(
+                store,
+                workContext,
+                sequence,
+                { period, start, end },
+                filtered,
+              )
+            }
+          />
         )}
         <PeriodReviewPanel
           key={currentLibraryId + period + start}

@@ -1,4 +1,4 @@
-import { isValidDay } from "./day-state";
+import { restoredDay } from "./reading-location";
 import { sample, type RecordItem, type Store } from "./model";
 import type { ApiCall, DesktopBridge, Usage } from "./ipc-contract";
 import type { LibrarySnapshot } from "./useLibrarySession";
@@ -27,6 +27,10 @@ export const formatDate = (date: string) =>
     month: "long",
     day: "numeric",
   });
+export const nearbyDate = (date: string, anchor: string) =>
+  date.slice(0, 4) === anchor.slice(0, 4)
+    ? `${Number(date.slice(5, 7))}月${Number(date.slice(-2))}日`
+    : formatDate(date);
 export const errors: Record<string, string> = {
   JOB_POLICY_UNSUPPORTED: "这次整理任务使用未知策略，结果未导入，原材料保留",
   PERSONAL_RECORDS_ISOLATED:
@@ -128,10 +132,10 @@ export function readLibrary(): LibrarySnapshot {
 }
 export function readViewDate(today: string, libraryId: string) {
   try {
-    const date = connected
-      ? api("view-state", libraryId).date
-      : localStorage.getItem(KEY + "-view-date");
-    return isValidDay(date, today) ? date : today;
+    const view = connected
+      ? api("view-state", libraryId)
+      : { date: localStorage.getItem(KEY + "-view-date"), workday: undefined };
+    return restoredDay(view.date, view.workday, today) ?? today;
   } catch {
     return today;
   }

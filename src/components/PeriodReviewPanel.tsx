@@ -3,6 +3,7 @@ import { ArrowLeft, PencilSimpleLine } from "@phosphor-icons/react";
 import { matchesRecord, searchTokens } from "../text-match";
 import { visibleRecords, newestRecord, readableById } from "../model";
 import { Action } from "./Controls";
+import { ProjectPicker } from "./ProjectPicker";
 import { ReferenceHistory } from "./ReferenceHistory";
 import { projectLabelMap } from "../project-display";
 import { RecordPreview } from "./RecordPreview";
@@ -248,26 +249,19 @@ export function PeriodReviewPanel({
             >
               <legend className="visually-hidden">引用本期记录</legend>
               <div className="reference-filters">
+                <ProjectPicker
+                  allowAll
+                  label="筛选引用项目"
+                  selected={project}
+                  projects={store.projects}
+                  choose={(id) => {
+                    setProject(id);
+                    setLimit(50);
+                  }}
+                />
                 <label>
-                  筛选项目
-                  <select
-                    value={project}
-                    onChange={(e) => {
-                      setProject(e.target.value);
-                      setLimit(50);
-                    }}
-                  >
-                    <option value="">全部项目</option>
-                    {store.projects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {projectLabels.get(p.id)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  筛选记录
                   <input
+                    aria-label="筛选记录"
                     value={query}
                     onKeyDown={(event) => {
                       if (

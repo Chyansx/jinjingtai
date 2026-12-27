@@ -103,11 +103,18 @@ export function recordDraftText(record: RecordItem) {
     .join("\n\n");
 }
 
+/** Only a full-library search returns to the search dialog. Project filters
+ * keep their own list, and originals are readable only from draft history. */
+export type ReadingSource =
+  | { kind: "search"; text: string; evidence?: boolean }
+  | { kind: "project"; text: string }
+  | { kind: "originals" };
+
 export type RecordReadingContext = {
   recordId: string;
   library: string;
   sequence: string[];
-  fromSearch: boolean;
+  source?: ReadingSource;
   expanded: boolean;
 };
 
@@ -125,7 +132,7 @@ export function restoreRecordReading(
     sequence: context.sequence.includes(record.id)
       ? context.sequence
       : [record.id],
-    fromSearch: context.fromSearch,
+    source: context.source,
     expanded: context.expanded,
   };
 }

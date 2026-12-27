@@ -93,17 +93,19 @@ function setup(win, startOrganization = (...args) => O.start(...args)) {
     return entries?.[libraryId] || entries?.[S.hash(S.config().library)] || {};
   });
   sync("view-state-save", (date, libraryId) => {
+    const workday = S.day();
     if (
       !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
       new Date(date + "T12:00:00Z").toISOString().slice(0, 10) !== date ||
-      date > S.day()
+      date > workday
     )
       throw Error("INVALID_DATE");
     S.assertSelection(libraryId);
     const file = path.join(S.HOME, "desktop-view.json"),
       view = S.read(file, {});
-    if (view.libraries?.[libraryId]?.date === date) return true;
-    view.libraries = { ...view.libraries, [libraryId]: { date } };
+    const previous = view.libraries?.[libraryId];
+    if (previous?.date === date && previous.workday === workday) return true;
+    view.libraries = { ...view.libraries, [libraryId]: { date, workday } };
     S.atomic(file, view);
     return true;
   });

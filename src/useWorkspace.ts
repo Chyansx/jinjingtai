@@ -34,7 +34,7 @@ import { createPersonalActions } from "./personal-actions";
 import { dayReading } from "./project-display";
 import { saveProjectOverview, type OverviewDraft } from "./project-progress";
 import type { Page } from "./workspace-runtime";
-import type { SearchResult } from "./search-index";
+import type { SearchQuery, SearchResult } from "./search-index";
 import { KEY, api, connected, readSavedLibrary } from "./workspace-runtime";
 export function useWorkspace(session: LibrarySession) {
   const { store, libraryId, storageError, setStorageError, read, publish } =
@@ -95,6 +95,7 @@ export function useWorkspace(session: LibrarySession) {
     date,
     setDate,
     today,
+    calendarDate,
     setCalendarDate,
     scrollKey,
     mainRef,
@@ -107,6 +108,12 @@ export function useWorkspace(session: LibrarySession) {
     );
   }
   const [searchOpen, setSearchOpen] = useState(false);
+  // The next quick entry follows a successfully saved addition. Never
+  // overwrite the project selected for reading on the Projects page.
+  const [quickProject, setQuickProject] = useState("");
+  useEffect(() => {
+    if (page !== "今日") setQuickProject("");
+  }, [page]);
   const [searchFocus, setSearchFocus] = useState<"input" | "result">("input");
   const [focusTarget, setFocusTarget] = useState<{
     selector: string;
@@ -118,6 +125,7 @@ export function useWorkspace(session: LibrarySession) {
   ) {
     const id = recordUse?.recordId;
     setNotice({
+      savedOn: page,
       text:
         kind === "continuation"
           ? "项目下一步已保存"
@@ -271,6 +279,34 @@ export function useWorkspace(session: LibrarySession) {
     recordUse ||
     searchOpen
   );
+  // Follow an idle current day once at the boundary. Never defer a jump
+  // until an editor closes: the user may still be working on that date.
+  const previousWorkday = useRef(today);
+  useEffect(() => {
+    const previous = previousWorkday.current;
+    previousWorkday.current = today;
+    if (
+      previous >= today ||
+      modalOpen ||
+      drawer ||
+      noteEdit ||
+      planEdit ||
+      libraryFailure ||
+      document.querySelector(":popover-open")
+    )
+      return;
+    if (date === previous) setDate(today);
+    if (calendarDate === previous) setCalendarDate(today);
+  }, [
+    today,
+    date,
+    calendarDate,
+    modalOpen,
+    drawer,
+    noteEdit,
+    planEdit,
+    libraryFailure,
+  ]);
   useEffect(() => {
     setProjectFormError("");
   }, [projectForm?.id, !!projectForm]);
@@ -281,7 +317,9 @@ export function useWorkspace(session: LibrarySession) {
     else if (!drawer && focusOriginRef.current) {
       const origin = focusOriginRef.current;
       if (origin.isConnected) origin.focus({ preventScroll: true });
-      else if (origin.matches("[data-saved-record]"))
+      else if (
+        origin.closest(".quick-compose, .compose-again, [data-saved-record]")
+      )
         mainRef.current
           ?.querySelector<HTMLInputElement>(".quick-compose input")
           ?.focus({ preventScroll: true });
@@ -298,14 +336,6 @@ export function useWorkspace(session: LibrarySession) {
       /* The prototype can still render its in-memory sample. */
     }
   }, []);
-  useEffect(() => {
-    if (!notice || notice.undo || modalOpen) return;
-    const timer = setTimeout(
-      () => setNotice(null),
-      notice.savedOn && !notice.savedRecordId ? 3000 : 8000,
-    );
-    return () => clearTimeout(timer);
-  }, [notice, modalOpen]);
   useEffect(() => {
     if (!focusTarget) return;
     const frame = requestAnimationFrame(() => {
@@ -469,7 +499,7 @@ export function useWorkspace(session: LibrarySession) {
   }
   function cancelRecordEdit() {
     if (drawer?.mode === "edit")
-      openRecord(drawer.record, drawerSequence, fromSearch);
+      openRecord(drawer.record, drawerSequence, reader.readingSource);
     else closeDrawer();
   }
   function closeDrawer() {
@@ -510,8 +540,14 @@ export function useWorkspace(session: LibrarySession) {
       showProject(project, threadId);
     });
   }
-  function openSearchResult(result: SearchResult, sequence: string[]) {
+  function openSearchResult(
+    result: SearchResult,
+    sequence: string[],
+    query: SearchQuery,
+    rememberAnchor: () => void,
+  ) {
     safely(() => {
+      rememberAnchor();
       setSearchOpen(false);
       if (result.kind !== "record") location.rememberSource(true);
       const destinations: Partial<Record<SearchResult["kind"], string>> = {
@@ -530,7 +566,11 @@ export function useWorkspace(session: LibrarySession) {
           (r) => r.id === (result.recordId || result.id),
         );
         if (r) {
-          openRecord(r, sequence, true);
+          openRecord(r, sequence, {
+            kind: "search",
+            text: query.text,
+            evidence: query.evidence,
+          });
         }
       } else if (result.kind === "note") {
         setDate(result.date);
@@ -621,9 +661,18 @@ export function useWorkspace(session: LibrarySession) {
     }
     if (drawer.inline) reader.clearReader();
     else setDrawer({ mode: "view", record: saved });
-    if (page === "今日") setDate(saved.date);
-    if (page === "项目") setProjectId(saved.project);
-    if (page === "日历") {
+    if (page === "今日" && drawer.mode === "add")
+      setQuickProject(saved.project);
+    // A recent entry or a search result can be edited from a different day.
+    // Keep that source day in place when the user returns to the list.
+    if (
+      page === "今日" &&
+      !fromSearch &&
+      (drawer.mode === "add" || drawer.original.date === date)
+    )
+      setDate(saved.date);
+    if (!fromSearch && page === "项目") setProjectId(saved.project);
+    if (!fromSearch && page === "日历") {
       setCalendarDate(saved.date);
     }
     if (updated !== current)
@@ -759,7 +808,7 @@ export function useWorkspace(session: LibrarySession) {
   function removeRecord() {
     if (drawer?.mode !== "view" || !remove(drawer.record)) return;
     const id = drawer.record.id;
-    clearEditors();
+    closeDrawer();
     notify("记录已移除", () => {
       if (read().libraryId !== libraryId) {
         notify("资料库已切换，原资料库的撤销操作已失效。");
@@ -832,6 +881,8 @@ export function useWorkspace(session: LibrarySession) {
     commitPersonal,
     safelyPersonal,
     registerEditor: setFeatureEditor,
+    quickProject,
+    setQuickProject,
     panelEditing: !!featureEditor || !!projectText,
     searchOpen,
     searchButtonRef,
@@ -844,11 +895,8 @@ export function useWorkspace(session: LibrarySession) {
     ...settings,
     guard,
     setGuard,
-    notice: dismissReceipt
-      ? null
-      : notice && savedRecord
-        ? { ...notice, label: "查看记录", action: viewSavedRecord }
-        : notice,
+    notice: dismissReceipt ? null : notice,
+    viewSavedRecord,
     setNotice,
     inspectionDate: inspection?.date ?? null,
     inspectionJob: inspection?.jobId,

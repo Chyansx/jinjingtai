@@ -163,7 +163,15 @@ export function ProjectHistory({
                       context={workContext}
                       group={group}
                       selectedId={selectedId}
-                      onOpen={(record) => openRecord(record, history.sequence)}
+                      onOpen={(record) =>
+                        openRecord(
+                          record,
+                          history.sequence,
+                          search.trim()
+                            ? { kind: "project", text: search }
+                            : undefined,
+                        )
+                      }
                     />
                   ))}
                 </div>

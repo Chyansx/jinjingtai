@@ -1,5 +1,6 @@
-import type { KeyboardEvent } from "react";
 import { ArrowRight, CaretRight } from "@phosphor-icons/react";
+import { moveRecordFocus } from "../record-navigation";
+import { formatDate } from "../workspace-runtime";
 import {
   dailyRecordTitle,
   type WorkContext,
@@ -10,42 +11,6 @@ import {
 import { workProgress } from "../work-progress";
 import { RecordDisclosure } from "./RecordDisclosure";
 
-/** Move through the rendered rows, including open groups, without
- * changing the complete sequence used for continuous reading. */
-export function moveRecordFocus(event: KeyboardEvent<HTMLElement>) {
-  if (
-    !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) ||
-    event.altKey ||
-    event.shiftKey ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.defaultPrevented ||
-    event.nativeEvent.isComposing
-  )
-    return;
-  const row = event.currentTarget;
-  const list =
-    row.closest(
-      ".progress-section,.review-section,.timeline,.calendar-summary-body,.draft-history",
-    ) ?? row.closest(".record-list");
-  if (!list) return;
-  const rows = [
-    ...list.querySelectorAll<HTMLElement>(".record-row,.calendar-work"),
-  ].filter(
-    (item) => item.getClientRects().length && !item.matches(":disabled"),
-  );
-  const index = rows.indexOf(row);
-  if (index < 0) return;
-  event.preventDefault();
-  const next =
-    event.key === "Home"
-      ? 0
-      : event.key === "End"
-        ? rows.length - 1
-        : index + (event.key === "ArrowDown" ? 1 : -1);
-  rows[next]?.focus();
-}
-
 type RecordProps = {
   store: Store;
   context: WorkContext;
@@ -54,12 +19,6 @@ type RecordProps = {
   selectedId?: string;
   onOpen: (record: RecordItem) => void;
 };
-const formatDate = (date: string) =>
-  new Date(date + "T12:00:00").toLocaleDateString("zh-CN", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
 export function RecordRow({
   store,
   context,

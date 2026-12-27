@@ -1,7 +1,6 @@
 import { Action } from "./Controls";
 import { CopyTextButton } from "./CopyTextButton";
 import { MaterialReview } from "./MaterialReview";
-import { GlobalSearch } from "./GlobalSearch";
 import { RecordUsageDialog } from "./RecordUsageDialog";
 import { OrganizationScopeDialog } from "./OrganizationScopeDialog";
 import type { WorkspaceContext } from "../useWorkspace";
@@ -207,7 +206,6 @@ export function WorkspaceDialogs({ context }: { context: WorkspaceContext }) {
     store,
     projectForm,
     scope,
-    capture,
     setScope,
     inspectDay,
     launchDay,
@@ -235,22 +233,13 @@ export function WorkspaceDialogs({ context }: { context: WorkspaceContext }) {
           />
         </div>
       )}
-      <GlobalSearch
-        key={context.currentLibraryId}
-        today={context.today}
-        store={store}
-        open={context.searchOpen && !guard}
-        close={context.closeSearch}
-        onOpen={context.openSearchResult}
-        focusTarget={context.searchFocus}
-      />
       {guard && <LeaveDialog {...context} />}
       {projectForm && !guard && <ProjectNameDialog {...context} />}
       {scope && !guard && (
         <OrganizationScopeDialog
           key={scope.previewId}
           scope={scope}
-          capture={capture}
+          incomplete={!!context.captureDays.get(scope.date)?.issueCount}
           onClose={() => setScope(null)}
           onInspect={() => {
             setScope(null);

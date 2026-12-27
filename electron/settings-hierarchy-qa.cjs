@@ -276,10 +276,15 @@ exports.run = async ({
         "current faults remain visible before advanced diagnostics",
         "document.querySelector('.settings-alert').checkVisibility()&&!document.querySelector('.settings-advanced').open",
       );
+      await shot("alert");
       await click("查看原因");
       await check(
         "fault action opens and focuses its actual diagnostic destination",
         "document.querySelector('.settings-advanced').open&&document.querySelector('.connection-diagnostics').open&&document.activeElement===document.querySelector('.connection-diagnostics > summary')",
+      );
+      await check(
+        "the source error and recovery button are readable at the destination",
+        `(()=>{const row=document.querySelector('.connection-diagnostics > .setting-row'); const rect=row.getBoundingClientRect();return rect.top>=document.querySelector('.settings-header').getBoundingClientRect().bottom && rect.bottom<=innerHeight && row.innerText.includes('检查程序版本和文件权限') && row.innerText.includes('重新检查')})()`,
       );
       await shot("error");
       mode = "metadata";

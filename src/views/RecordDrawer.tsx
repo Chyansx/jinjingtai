@@ -12,7 +12,8 @@ import {
 import { Action, IconButton } from "../components/Controls";
 import { ActionMenu } from "../components/ActionMenu";
 import { RecordEditor } from "../components/RecordEditor";
-import { WorkspaceNotice } from "../components/WorkspaceNotice";
+import { ReaderDivider } from "../components/ReaderDivider";
+import { useRecordMatches } from "../components/useRecordMatches";
 import type { WorkspaceContext } from "../useWorkspace";
 import { connected, formatDate } from "../workspace-runtime";
 import { CopyTextButton } from "../components/CopyTextButton";
@@ -30,13 +31,13 @@ export function RecordDrawer(
     | "changeField"
     | "drawer"
     | "drawerRef"
+    | "readerWidth"
+    | "setReaderWidth"
     | "contentRef"
     | "returnToRecord"
     | "modalOpen"
-    | "notice"
-    | "setNotice"
-    | "date"
-    | "page"
+    | "fromSearch"
+    | "readingSource"
     | "editRecord"
     | "evidence"
     | "formError"
@@ -88,6 +89,7 @@ export function RecordDrawer(
     cancelRecordEdit,
     formError,
   } = context;
+  const matches = useRecordMatches(context);
   if (!drawer) return null;
   const r = drawer.record;
   const p = store.projects.find((p) => p.id === r.project);
@@ -104,7 +106,53 @@ export function RecordDrawer(
   const index = context.drawerIndex;
   return (
     <aside
+      id="record-drawer"
       ref={drawerRef}
+      style={
+        context.readerWidth
+          ? ({
+              "--reader-width": context.readerWidth + "px",
+            } as React.CSSProperties)
+          : undefined
+      }
+      onKeyDown={(event) => {
+        if (
+          event.defaultPrevented ||
+          drawer.mode !== "view" ||
+          event.ctrlKey ||
+          event.altKey ||
+          event.metaKey ||
+          event.nativeEvent.isComposing ||
+          event.keyCode === 229
+        )
+          return;
+        if (event.key === "F3" && matches?.locate) {
+          event.preventDefault();
+          if (!event.repeat) matches.locate(event.shiftKey);
+          return;
+        }
+        if (event.target !== event.currentTarget) return;
+        const content = contentRef.current;
+        if (!content) return;
+        const step = content.clientHeight - 48;
+        switch (event.key) {
+          case "PageDown":
+            content.scrollTop += step;
+            break;
+          case "PageUp":
+            content.scrollTop -= step;
+            break;
+          case "Home":
+            content.scrollTop = 0;
+            break;
+          case "End":
+            content.scrollTop = content.scrollHeight;
+            break;
+          default:
+            return;
+        }
+        event.preventDefault();
+      }}
       tabIndex={-1}
       inert={modalOpen}
       className={`detail-drawer ${drawerExpanded ? "reader-expanded" : ""} ${drawer.mode !== "view" ? "editing-drawer" : ""}`}
@@ -116,7 +164,7 @@ export function RecordDrawer(
             : "编辑记录"
       }
     >
-      {drawerExpanded && <WorkspaceNotice {...context} />}
+      {!drawerExpanded && <ReaderDivider {...context} />}
       <header className="drawer-header">
         {drawer.mode === "view" ? (
           <div className="reader-navigation" role="group" aria-label="连续阅读">
@@ -130,6 +178,8 @@ export function RecordDrawer(
                 <ArrowBendUpLeft aria-hidden="true" />
                 返回原记录
               </button>
+            ) : drawerSequence.length < 2 || index < 0 ? (
+              <h2>记录详情</h2>
             ) : (
               <>
                 <IconButton
@@ -142,15 +192,13 @@ export function RecordDrawer(
                   <CaretLeft />
                 </IconButton>
                 <span>
-                  {index < 0
-                    ? "1 / 1"
-                    : `${index + 1} / ${drawerSequence.length}`}
+                  {index + 1} / {drawerSequence.length}
                 </span>
                 <IconButton
                   label="下一条记录"
                   aria-keyshortcuts="ArrowRight"
                   title="下一条记录（→）"
-                  disabled={index < 0 || index >= drawerSequence.length - 1}
+                  disabled={index >= drawerSequence.length - 1}
                   onClick={() => adjacentRecord(1)}
                 >
                   <CaretRight />
@@ -182,11 +230,20 @@ export function RecordDrawer(
               />
             </>
           )}
-          <IconButton label="关闭详情" onClick={closeDrawer}>
+          <IconButton
+            label="关闭详情"
+            title={
+              context.fromSearch
+                ? "关闭并返回搜索结果（Esc）"
+                : "关闭详情（Esc）"
+            }
+            onClick={closeDrawer}
+          >
             <X />
           </IconButton>
         </div>
       </header>
+      {matches?.navigation}
       <div
         ref={contentRef}
         className="drawer-content"
@@ -217,7 +274,7 @@ export function RecordDrawer(
                 )}
             </div>
             <h2 className="record-title" aria-live="polite">
-              {r.title}
+              {matches?.render("title") ?? r.title}
             </h2>
             <div className="detail-meta">
               <time dateTime={r.date}>{formatDate(r.date)}</time>
@@ -246,16 +303,22 @@ export function RecordDrawer(
                 此记录已归并到新的每日成果，原文保留供追溯。
               </p>
             )}
+            {matches?.showSummary && (
+              <section className="detail-section">
+                <h3>摘要</h3>
+                <p>{matches.render("summary")}</p>
+              </section>
+            )}
             {r.change.trim() && (
               <section className="detail-section">
                 <h3>变化与结果</h3>
-                <p>{r.change}</p>
+                <p>{matches?.render("change") ?? r.change}</p>
               </section>
             )}
             {r.next.trim() && (
               <section className="detail-section">
                 <h3>下一步</h3>
-                <p>{r.next}</p>
+                <p>{matches?.render("next") ?? r.next}</p>
               </section>
             )}
             {!!relationEdges.length && (
@@ -326,7 +389,9 @@ export function RecordDrawer(
               </p>
               {evidence && (
                 <>
-                  <blockquote className="evidence">{r.evidence}</blockquote>
+                  <blockquote className="evidence">
+                    {matches?.render("evidence") ?? r.evidence}
+                  </blockquote>
                   <SourceDetails
                     record={r}
                     currentLibraryId={currentLibraryId}

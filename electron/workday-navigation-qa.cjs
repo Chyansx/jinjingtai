@@ -10,6 +10,8 @@ exports.run = async ({
   waitFor,
   wait,
   shot,
+  reload,
+  until,
 }) => {
   const original = S.personal();
   const jobs = S.list("jobs");
@@ -31,6 +33,23 @@ exports.run = async ({
   })()`,
     );
   await waitFor(".today-header");
+  const rememberDay = (date) =>
+    js(`(()=>{
+      const key=Object.keys(localStorage).find(k=>k.includes('-location-'));
+      const value=JSON.parse(localStorage.getItem(key));
+      value.workday=${JSON.stringify(prior)};
+      value.date=${JSON.stringify(date)};
+      localStorage.setItem(key,JSON.stringify(value));
+    })()`);
+  await rememberDay(old);
+  await reload();
+  assert.equal(await selected(), old);
+  await rememberDay(prior);
+  await reload();
+  assert.equal(await selected(), today);
+  report.checks.push(
+    "reopening follows a former today without moving an explicit older selection",
+  );
   await shot("today");
   await fit();
   await click("上个记录日");
@@ -91,14 +110,42 @@ exports.run = async ({
       .slice(0, 10),
     planText = "跨 04:00 仍然保留并保存的规划正文",
     beforeRecords = S.personal().store.records;
+  await click("今日");
+  const shiftClock = async (day) => {
+    await js(
+      `Date.now=()=>${Date.parse(day + "T04:00:00+08:00")}; window.dispatchEvent(new Event("focus"));true`,
+    );
+  };
+  await js("window.__qaOriginalDateNow=Date.now;true");
+  try {
+    await shiftClock(tomorrow);
+    await until(
+      "an idle workbench follows the next Shanghai workday",
+      `document.querySelector('.today-header input').value===${JSON.stringify(tomorrow)}`,
+    );
+    await shiftClock(today);
+    await click("今日");
+    await fill(".quick-compose input", "今晚尚未写完");
+    await shiftClock(tomorrow);
+    await until(
+      "a running draft stays on its original workday",
+      `document.querySelector('.today-header input').value===${JSON.stringify(today)} && !!document.querySelector('.return-today') && document.querySelector('.quick-compose input').value==='今晚尚未写完'`,
+    );
+    await click("回到今天");
+    await click("放弃修改");
+  } finally {
+    await js(
+      "Date.now=window.__qaOriginalDateNow;delete window.__qaOriginalDateNow;window.dispatchEvent(new Event('focus'));true",
+    );
+  }
+  await click("今日");
   await click("日历");
   await fill(picker, tomorrow);
   await click("写下规划");
   await fill('textarea[aria-label="未来规划"]', planText);
-  await js(
-    `window.__qaOriginalDateNow=Date.now; Date.now=()=>${Date.parse(tomorrow + "T04:00:00+08:00")}; window.dispatchEvent(new Event("focus")); true`,
-  );
+  await js("window.__qaOriginalDateNow=Date.now;true");
   try {
+    await shiftClock(tomorrow);
     await waitFor('.future-plan [role="status"]');
     await check(
       "Shanghai 04:00 rollover retains a visible editable planning draft with original date",

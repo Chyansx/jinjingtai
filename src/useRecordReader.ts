@@ -5,11 +5,13 @@ import {
   readingSequence,
   recordDirty,
   restoreRecordReading,
+  type ReadingSource,
   type RecordReadingContext,
   type RecordStart,
 } from "./record-reading";
 import type { LibrarySession } from "./useLibrarySession";
 import type { Drawer } from "./workspace-runtime";
+import { recordListFor } from "./record-navigation";
 
 type ReaderOptions = {
   session: LibrarySession;
@@ -20,8 +22,7 @@ type ReaderOptions = {
 
 type ReadingOrigin = {
   ids: string[];
-  fromSearch: boolean;
-  originals: boolean;
+  source?: ReadingSource;
 };
 
 // A link follows an ID in the same library. Never save a copy of the record
@@ -42,11 +43,8 @@ export function useRecordReader({
   const { store, read, libraryId } = session;
   const [panel, setDrawer] = useState<Drawer | null>(null);
   const [drawerExpanded, setDrawerExpanded] = useState(false);
-  const [origin, setOrigin] = useState<ReadingOrigin>({
-    ids: [],
-    fromSearch: false,
-    originals: false,
-  });
+  const [origin, setOrigin] = useState<ReadingOrigin>({ ids: [] });
+  const originals = origin.source?.kind === "originals";
   const [visits, setVisits] = useState<ReadingVisit[]>([]);
   const returning = useRef<ReadingVisit | null>(null);
   const [recordUse, setRecordUse] = useState<RecordReadingContext | null>(null);
@@ -66,8 +64,8 @@ export function useRecordReader({
   const followSelection = useRef(false);
   const { recordsById } = context;
   const reading = useMemo(
-    () => readingSequence(recordsById, origin.ids, origin.originals),
-    [recordsById, origin],
+    () => readingSequence(recordsById, origin.ids, originals),
+    [recordsById, origin.ids, originals],
   );
 
   // A view follows the current snapshot. An edit belongs to its original
@@ -75,10 +73,8 @@ export function useRecordReader({
   const drawer = useMemo<Drawer | null>(() => {
     if (panel?.mode !== "view") return panel;
     const record = recordsById.get(panel.record.id);
-    return availableToRead(record, origin.originals)
-      ? { mode: "view", record }
-      : null;
-  }, [panel, recordsById, origin.originals]);
+    return availableToRead(record, originals) ? { mode: "view", record } : null;
+  }, [panel, recordsById, originals]);
   const index = drawer ? (reading.positions.get(drawer.record.id) ?? -1) : -1;
   useLayoutEffect(() => {
     const saved = returning.current;
@@ -118,9 +114,7 @@ export function useRecordReader({
     if (!followSelection.current || drawerExpanded) return;
     followSelection.current = false;
     if (!drawer || drawer.mode !== "view" || visits.length) return;
-    const list = anchor.current?.row.closest(
-      ".progress-section,.timeline,.review-section,.calendar-summary-body,.draft-history",
-    );
+    const list = anchor.current && recordListFor(anchor.current.row);
     const target = list?.querySelector<HTMLElement>(
       `[data-record-id="${CSS.escape(drawer.record.id)}"]`,
     );
@@ -161,13 +155,12 @@ export function useRecordReader({
   function openRecord(
     record: RecordItem,
     ids = [record.id],
-    fromSearch = false,
-    originals = false,
+    source?: ReadingSource,
   ) {
     const focus = document.activeElement;
     safely(() => {
       const current = latest(record.id);
-      if (!availableToRead(current, originals)) {
+      if (!availableToRead(current, source?.kind === "originals")) {
         notify("所选记录已更新或不再可读。");
         return;
       }
@@ -194,8 +187,7 @@ export function useRecordReader({
         setVisits([]);
       setOrigin({
         ids: ids.includes(record.id) ? ids : [record.id],
-        fromSearch,
-        originals,
+        source,
       });
       setDrawer({ mode: "view", record: current });
     });
@@ -205,7 +197,8 @@ export function useRecordReader({
     for (let i = position; i >= 0; i--) {
       const saved = visits[i];
       const record = latest(saved.id);
-      if (!availableToRead(record, saved.origin.originals)) continue;
+      if (!availableToRead(record, saved.origin.source?.kind === "originals"))
+        continue;
       returning.current = saved;
       setVisits(visits.slice(0, i));
       setOrigin(saved.origin);
@@ -238,8 +231,7 @@ export function useRecordReader({
     setVisits([...visits, visit]);
     setOrigin({
       ids: [target.id],
-      originals: false,
-      fromSearch: origin.fromSearch,
+      source: origin.source?.kind === "search" ? origin.source : undefined,
     });
     setEvidence(false);
     setDrawer({ mode: "view", record: current });
@@ -248,7 +240,7 @@ export function useRecordReader({
     if (drawer?.mode !== "view" || index < 0) return;
     const next = reading.sequence[index + delta];
     const record = next && latest(next);
-    if (!record || !availableToRead(record, origin.originals)) return;
+    if (!record || !availableToRead(record, originals)) return;
     followSelection.current = true;
     setEvidence(false);
     setDrawer({ mode: "view", record });
@@ -260,7 +252,7 @@ export function useRecordReader({
         recordId,
         library: libraryId,
         sequence: reading.sequence,
-        fromSearch: origin.fromSearch,
+        source: origin.source,
         expanded: drawerExpanded,
       });
     });
@@ -271,8 +263,7 @@ export function useRecordReader({
     if (!previous) return;
     setOrigin({
       ids: previous.sequence,
-      originals: false,
-      fromSearch: previous.fromSearch,
+      source: previous.source,
     });
     setDrawerExpanded(previous.expanded);
     setDrawer({ mode: "view", record: previous.record });
@@ -280,7 +271,7 @@ export function useRecordReader({
   function beginRecord(record: RecordItem, start?: RecordStart) {
     anchor.current = null;
     setVisits([]);
-    setOrigin({ ids: [record.id], originals: false, fromSearch: false });
+    setOrigin({ ids: [record.id] });
     setDrawerExpanded(false);
     focusOriginRef.current =
       document.activeElement instanceof HTMLElement
@@ -301,7 +292,7 @@ export function useRecordReader({
     });
   }
   function editRecord() {
-    if (drawer?.mode !== "view" || origin.originals) return;
+    if (drawer?.mode !== "view" || originals) return;
     const record = latest(drawer.record.id);
     if (!availableToRead(record)) return;
     setDrawer({
@@ -345,7 +336,12 @@ export function useRecordReader({
     openRecordUsage,
     closeRecordUsage,
     dismissRecordUsage: () => setRecordUse(null),
-    fromSearch: origin.fromSearch,
+    fromSearch: origin.source?.kind === "search",
+    searchSelection:
+      drawer && origin.source?.kind === "search"
+        ? (visits[0]?.id ?? drawer.record.id)
+        : undefined,
+    readingSource: origin.source,
     openRecord,
     adjacentRecord,
     openRelatedRecord,

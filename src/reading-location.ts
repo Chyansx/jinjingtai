@@ -29,6 +29,19 @@ function count(value: unknown, minimum: number) {
     ? value
     : minimum;
 }
+
+/** Only a date known to have been the current workday follows the clock.
+ * Older preferences have no anchor, so keep their explicit selection. */
+export function restoredDay(
+  date: unknown,
+  workday: unknown,
+  today: string,
+  maximum = today,
+) {
+  if (!isValidDay(date, maximum)) return undefined;
+  return date === workday && date < today ? today : date;
+}
+
 function projectReading(value: unknown): ProjectReading {
   const row = dictionary(value);
   const workLimit = count(row.workLimit, 200);
@@ -85,14 +98,24 @@ export function readingLocation(raw: unknown, today: string) {
   );
   return {
     page,
+    readerWidth:
+      typeof value.readerWidth === "number" &&
+      Number.isInteger(value.readerWidth) &&
+      value.readerWidth >= 400 &&
+      value.readerWidth <= 900
+        ? value.readerWidth
+        : undefined,
     workbenchView:
       page === "日历" || (page !== "今日" && value.workbenchView === "日历")
         ? ("日历" as const)
         : ("今日" as const),
-    date: isValidDay(value.date, today) ? value.date : undefined,
-    calendarDate: isValidDay(value.calendarDate, planningLimit(today))
-      ? value.calendarDate
-      : undefined,
+    date: restoredDay(value.date, value.workday, today),
+    calendarDate: restoredDay(
+      value.calendarDate,
+      value.workday,
+      today,
+      planningLimit(today),
+    ),
     projectReading: project,
     period,
     offset,

@@ -1,5 +1,6 @@
 import type { Diagnostic, Status } from "./ipc-contract";
 import { workingDay } from "./model.ts";
+import { turnNeedsCheck } from "./day-state.ts";
 
 function isHistoricalEvent(error: Diagnostic): boolean {
   return !error.folder && !!error.at && Number.isFinite(Date.parse(error.at));
@@ -14,10 +15,7 @@ export function connectionStatus(capture: Status | null, today = workingDay()) {
     (config.enabled || config.paused)
   );
   const lastStage = capture?.stages.filter((s) => s.binding === "bound").at(-1);
-  const issues =
-    capture?.turns.filter((t) =>
-      ["missing", "pending", "interrupted"].includes(t.state),
-    ) || [];
+  const issues = capture?.turns.filter(turnNeedsCheck) || [];
   const errors = [
     ...new Set([
       ...(!capture?.libraryHealth.needsInitialization

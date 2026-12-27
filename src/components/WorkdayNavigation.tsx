@@ -6,7 +6,7 @@ import {
 } from "@phosphor-icons/react";
 import { adjacentDays, isValidDay } from "../day-state";
 import { planningLimit, shiftDate, shiftMonth } from "../model";
-import { formatDate } from "../workspace-runtime";
+import { formatDate, nearbyDate } from "../workspace-runtime";
 import type { WorkspaceContext } from "../useWorkspace";
 import { IconButton } from "./Controls";
 import { DateJump } from "./DateJump";
@@ -55,10 +55,6 @@ export function WorkdayNavigation({
   }
   const weekday =
     "星期" + "日一二三四五六"[new Date(selected + "T12:00:00").getDay()];
-  const nearby = (day: string) =>
-    day.slice(0, 4) === selected.slice(0, 4)
-      ? `${Number(day.slice(5, 7))}月${Number(day.slice(-2))}日`
-      : formatDate(day);
   return (
     <header
       className={`workday-toolbar ${calendar ? "" : "today-header"}`}
@@ -129,7 +125,7 @@ export function WorkdayNavigation({
             <ArrowLineLeft aria-hidden="true" />
             <span>{selected === today ? "上次记录" : "上个记录日"}</span>
             {previous && selected === today && (
-              <time dateTime={previous}>{nearby(previous)}</time>
+              <time dateTime={previous}>{nearbyDate(previous, selected)}</time>
             )}
           </button>
           <button

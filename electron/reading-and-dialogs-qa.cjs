@@ -81,7 +81,25 @@ exports.run = async ({
   );
   await js("document.querySelector('.record-menu').hidePopover()");
   await shot("drawer");
+  const width = () =>
+    js("document.querySelector('.detail-drawer').offsetWidth");
+  const originalWidth = await width();
+  await js("document.querySelector('.reader-divider').focus()");
+  await key("ArrowLeft");
+  await until(
+    "keyboard resize adjusts the reader without moving through the search results",
+    `document.querySelector('.detail-drawer').offsetWidth===${originalWidth + 24} && document.querySelector('.reader-divider').getAttribute('aria-valuenow')==='${originalWidth + 24}' && document.querySelector('.reader-navigation span').innerText==='1 / 3'`,
+  );
   win.setContentSize(1024, 720);
+  await until(
+    "resizing the window preserves a usable list alongside the reader",
+    "document.querySelector('.main-area').offsetWidth>=440 && document.querySelector('.detail-drawer').offsetWidth>=400 && document.querySelector('.sidebar').offsetWidth<=100",
+  );
+  await key("Enter");
+  await until(
+    "divider reset restores the default width at the current window size",
+    "document.querySelector('.detail-drawer').offsetWidth===400",
+  );
   await click("展开阅读");
   await js(
     "document.querySelector('.workbench').style.setProperty('--reading-font','20px')",
@@ -101,7 +119,7 @@ exports.run = async ({
   await key("Enter", { ctrlKey: true });
   await check(
     "keyboard save rejects a blank title in a fixed error area",
-    "!!document.querySelector('.drawer-footer [role=alert]')&&document.querySelector('.title-input').getAttribute('aria-invalid')==='true'",
+    "!!document.querySelector('.drawer-footer [role=alert]')&&document.activeElement.matches('.title-input[aria-invalid=true]')&&document.activeElement.getBoundingClientRect().top>=document.querySelector('.drawer-header').getBoundingClientRect().bottom-1",
   );
   await fill(".title-input", "修改后的隔离标题");
   await key("Escape");

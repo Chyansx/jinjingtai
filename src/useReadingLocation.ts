@@ -92,6 +92,7 @@ export function useReadingLocation(
     }
   });
   const [page, selectPage] = useState<Page>(location.page);
+  const [readerWidth, setReaderWidth] = useState(location.readerWidth);
   const [workbenchView, setWorkbenchView] = useState(location.workbenchView);
   function setPage(next: Page) {
     if (next === "今日" || next === "日历") setWorkbenchView(next);
@@ -284,12 +285,14 @@ export function useReadingLocation(
         locationKey,
         JSON.stringify({
           page,
+          readerWidth,
           workbenchView,
           projectReading,
           reviewReading,
           period,
           offset,
           reviewStart: offset < 0 ? reviewStart : undefined,
+          workday: today,
           date,
           calendarDate,
           month,
@@ -322,6 +325,7 @@ export function useReadingLocation(
   }, []);
   useEffect(persistLocation, [
     page,
+    readerWidth,
     workbenchView,
     projectId,
     projectReading,
@@ -329,6 +333,7 @@ export function useReadingLocation(
     period,
     offset,
     reviewStart,
+    today,
     date,
     calendarDate,
     month,
@@ -337,6 +342,8 @@ export function useReadingLocation(
   ]);
   return {
     mainRef,
+    readerWidth,
+    setReaderWidth,
     returnLabel:
       previous?.page === "今日"
         ? page === "今日"

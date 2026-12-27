@@ -63,7 +63,7 @@ exports.run = async ({
   await fill(query, "隐私原始依据");
   await check(
     "project search excludes raw evidence",
-    "!document.querySelector('.timeline .work-heading')&&document.querySelector('.history-feedback').innerText.includes('没有符合')",
+    "!document.querySelector('.timeline .work-heading,.project-reading-controls')&&document.querySelector('.history-feedback').innerText.includes('没有符合')",
   );
   await click("清除筛选");
   await click("添加项目说明");
@@ -94,6 +94,29 @@ exports.run = async ({
     "[...document.querySelectorAll('.project-body,.project-options,.project-record-toolbar,.reading-pane')].every(e=>e.scrollWidth<=e.clientWidth+1)",
   );
   await shot("filter");
+  const filteredRow = ".timeline [data-record-id=journey-6]";
+  await js(
+    `(()=>{const b=document.querySelector('${filteredRow}');b.focus();b.click()})()`,
+  );
+  await until(
+    "the small split view keeps the selected record visible above the fold",
+    `(()=>{const item=document.querySelector('${filteredRow}');const r=item.getBoundingClientRect();return item.classList.contains("selected") && !document.querySelector('.project-brief').offsetHeight && r.top>=document.querySelector('.project-record-toolbar').getBoundingClientRect().bottom && r.bottom<=innerHeight})()`,
+  );
+  await check(
+    "the project filter highlights title, change and next, never evidence",
+    "[...document.querySelectorAll('.drawer-content mark')].map(m=>m.textContent).join() === '行程,行程,站点' && !document.querySelector('.evidence')",
+  );
+  await shot("split");
+  await click("当前情况与下一步");
+  await check(
+    "the overview remains accessible without losing the filtered detail",
+    "document.querySelector('.project-brief').offsetHeight>0 && document.querySelector('.project-brief').innerText.includes('完成车站走访') && document.querySelector('.record-title')?.textContent==='更新行程 6'",
+  );
+  await click("返回项目列表");
+  await until(
+    "leaving the split view restores the index, the overview and the active query",
+    "document.querySelector('.project-index').offsetHeight>0 && document.querySelector('.project-brief').offsetHeight>0 && document.querySelector('.history-feedback').innerText.includes('找到 1 件事项')",
+  );
   await fill('[aria-label="查找项目"]', "未归项");
   await js(
     "const e=document.querySelector('[aria-label=查找项目]');e.focus();e.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))",

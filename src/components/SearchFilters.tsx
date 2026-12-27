@@ -4,21 +4,11 @@ import { emptySearch } from "../useLocalSearch";
 import { CaretDown, SlidersHorizontal } from "@phosphor-icons/react";
 import { ProjectPicker } from "./ProjectPicker";
 
-export function SearchFilters({
-  store,
-  today,
-  query,
-  invalidRange,
-  update,
-  labels,
-}: {
-  store: Store;
-  today: string;
-  query: SearchQuery;
-  invalidRange: boolean;
-  update: (patch: Partial<SearchQuery>) => void;
-  labels: Map<string, string>;
-}) {
+export function describeFilters(
+  query: SearchQuery,
+  today: string,
+  labels: Map<string, string>,
+) {
   const ranges: [string, string, string][] = [
     ["今天", today, today],
     ["本周", ...periodRange("周", 0, today)],
@@ -39,9 +29,33 @@ export function SearchFilters({
   ]
     .filter(Boolean)
     .join(" · ");
+  return { ranges, range, summary };
+}
+
+export function SearchFilters({
+  store,
+  expanded,
+  setExpanded,
+  query,
+  invalidRange,
+  update,
+  filters: { ranges, range, summary },
+}: {
+  store: Store;
+  expanded: boolean;
+  setExpanded: (expanded: boolean) => void;
+  query: SearchQuery;
+  invalidRange: boolean;
+  update: (patch: Partial<SearchQuery>) => void;
+  filters: ReturnType<typeof describeFilters>;
+}) {
   return (
     <div className="search-filter-bar">
-      <details className="search-refinements">
+      <details
+        className="search-refinements"
+        open={expanded}
+        onToggle={(event) => setExpanded(event.currentTarget.open)}
+      >
         <summary>
           <SlidersHorizontal size={17} aria-hidden="true" />
           筛选

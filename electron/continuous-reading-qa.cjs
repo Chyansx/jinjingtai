@@ -74,6 +74,20 @@ exports.run = async ({
     "a long day opens in the actual displayed order",
     "document.querySelector('.reader-navigation span')?.textContent==='1 / 60'",
   );
+  const turnPage = (key) =>
+    js(
+      `document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:${JSON.stringify(key)},bubbles:true,cancelable:true}))`,
+    );
+  await turnPage("PageDown");
+  await check(
+    "Page Down reads the active record without losing the day's place",
+    "document.querySelector('.drawer-content').scrollTop>100 && document.querySelector('.reading-pane').scrollTop===0",
+  );
+  await turnPage("Home");
+  await check(
+    "Home moves to the top of the same record",
+    "document.querySelector('.drawer-content').scrollTop===0",
+  );
   await click("查看依据");
   const scroll = await js(
     `(()=>{const content=document.querySelector('.drawer-content');content.scrollTop=content.scrollHeight;return content.scrollTop})()`,

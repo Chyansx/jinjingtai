@@ -61,6 +61,30 @@ test("损坏的嵌套阅读偏好逐项回退，保留同库可用的日期、�
   );
 });
 
+test("重开仅让上次的当日跟进新工作日，月历另选的历史和未来日期不移动", () => {
+  const workday = "2026-12-31";
+  const today = "2027-01-03";
+  const past = "2026-12-28";
+  const plan = "2027-01-18";
+  const restored = readingLocation(
+    { date: workday, calendarDate: plan, workday },
+    today,
+  );
+  assert.equal(restored.date, today);
+  assert.equal(restored.calendarDate, plan);
+  const separate = readingLocation(
+    { date: past, calendarDate: workday, workday },
+    today,
+  );
+  assert.equal(separate.date, past);
+  assert.equal(separate.calendarDate, today);
+  assert.equal(readingLocation({ date: workday }, today).date, workday);
+  assert.equal(
+    readingLocation({ date: "2026-02-30", workday: "2026-02-30" }, today).date,
+    undefined,
+  );
+});
+
 test("跨年重开按已选历史周期恢复，默认本期随工作日更新，旧偏好和损坏日期单独回退", () => {
   const today = "2027-02-01";
   for (const period of ["周", "月", "年"]) {

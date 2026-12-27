@@ -33,6 +33,9 @@ export type CaptureTurn = {
   session?: string;
   turn?: string;
 };
+export function turnNeedsCheck({ state }: CaptureTurn): boolean {
+  return ["missing", "interrupted", "pending", "unfinished"].includes(state);
+}
 export type DayCapture = {
   config?: { enabled?: boolean; connectionError?: unknown };
   sourceHealth?: { available?: boolean };
@@ -129,9 +132,7 @@ export function captureByDay(
     return group;
   };
   for (const [index, turn] of (capture.turns || []).entries()) {
-    const issue = ["missing", "interrupted", "pending", "unfinished"].includes(
-      turn.state,
-    );
+    const issue = turnNeedsCheck(turn);
     if (!issue && turn.state !== "no_change") continue;
     const time = Date.parse(turn.at);
     if (!Number.isFinite(time)) continue;
@@ -255,7 +256,7 @@ export function recentDayPreviews(
     const note = store.notes[date];
     return {
       date,
-      project: record?.project,
+      record,
       title:
         record?.title.trim() ||
         note?.lesson?.trim() ||

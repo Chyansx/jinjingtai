@@ -6,6 +6,16 @@ const version = JSON.parse(
   fs.readFileSync(new URL("./package.json", import.meta.url)),
 ).version;
 
+// The desktop output and isolated libraries can change while a preview is
+// running. They are neither source files nor inputs to the web prototype.
+const desktopFiles = [
+  "**/qa/**",
+  "**/release/**",
+  "**/.local-data/**",
+  "**/state-location.json",
+  "**/*.bak",
+];
+
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(version) },
   base: "./",
@@ -23,6 +33,11 @@ export default defineConfig({
   server: {
     host: "0.0.0.0",
     allowedHosts: ["terminal.local"],
+    watch: { ignored: desktopFiles },
+    fs: {
+      // Preserve Vite's built-in deny list when extending it.
+      deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", ...desktopFiles],
+    },
     warmup: {
       clientFiles: ["./src/main.jsx"],
     },

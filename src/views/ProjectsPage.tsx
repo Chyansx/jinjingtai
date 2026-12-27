@@ -1,17 +1,43 @@
-import { Plus, SidebarSimple } from "@phosphor-icons/react";
-import { useMemo } from "react";
+import { CaretDown, Plus, SidebarSimple } from "@phosphor-icons/react";
+import { useMemo, useState } from "react";
 import { Action } from "../components/Controls";
 import { ProjectActions } from "../components/ProjectActions";
 import { ProjectIndex } from "../components/ProjectIndex";
 import { LibraryNotice } from "../components/LibraryNotice";
 import { ProjectHistory } from "../components/ProjectHistory";
 import { ProjectText } from "../components/ProjectText";
-import { moveRecordFocus } from "../components/Progress";
+import { moveRecordFocus } from "../record-navigation";
 import { projectRecentRecords } from "../personal-workspace";
 import { ContinuationPanel } from "../components/ContinuationPanel";
 import { ThreadPanel } from "../components/ThreadPanel";
 import type { WorkspaceContext } from "../useWorkspace";
 import { connected, formatDate } from "../workspace-runtime";
+
+// The disclosure belongs to this split view only. Closing the reader
+// unmounts it without changing the project overview or its editor.
+function ProjectReadingControls({
+  closeDrawer,
+}: Pick<WorkspaceContext, "closeDrawer">) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <div className="project-reading-controls">
+      <button className="text-button" onClick={closeDrawer}>
+        <SidebarSimple aria-hidden="true" />
+        返回项目列表
+      </button>
+      <button
+        className="text-button"
+        aria-controls="project-brief"
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+      >
+        当前情况与下一步
+        <CaretDown aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 export function ProjectsPage({
   addRecord,
   drawer,
@@ -151,13 +177,10 @@ export function ProjectsPage({
       {index}
       <section className="project-body">
         {drawer && (
-          <button
-            className="text-button project-directory-return"
-            onClick={closeDrawer}
-          >
-            <SidebarSimple />
-            返回项目列表
-          </button>
+          <ProjectReadingControls
+            key={"reading:" + project.id}
+            closeDrawer={closeDrawer}
+          />
         )}
         <div className="project-title">
           <div>
@@ -193,7 +216,7 @@ export function ProjectsPage({
             archive={() => toggleProjectArchive(project.id)}
           />
         </div>
-        <div className="project-brief">
+        <div id="project-brief" className="project-brief">
           <div className="project-summary">
             {!projectText && (
               <div

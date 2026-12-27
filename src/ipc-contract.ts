@@ -137,7 +137,10 @@ export type SyncMethods = {
     [value: Preferences, libraryId: string, original: Preferences],
     Preferences
   >;
-  "view-state": Method<[libraryId: string], { date?: string }>;
+  "view-state": Method<
+    [libraryId: string],
+    { date?: string; workday?: string }
+  >;
   "view-state-save": Method<[date: string, libraryId: string], true>;
   "workspace-list": Method<[libraryId: string], WorkspaceListing[]>;
   pause: Method<[paused: boolean, libraryId: string], ConnectionConfig>;

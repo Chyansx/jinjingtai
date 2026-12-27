@@ -77,7 +77,13 @@ exports.run = async ({
   await js(
     "document.querySelector('.period-review-panel .reference-candidate input').click()",
   );
-  await wait(100);
+  await click("筛选引用项目");
+  await fill(".project-picker-menu:popover-open input", "未归");
+  await js("document.querySelector('.picker-options [role=option]').click()");
+  await check(
+    "narrowing available citations keeps the text and the selected reference",
+    "document.querySelector('.period-review-panel textarea').value==='本月走访安排需继续核对。' && document.querySelectorAll('.reference-selection > div').length===1 && !document.querySelector('.reference-options').textContent.includes('测试观察')",
+  );
   await click("保存回望");
   const original = S.personal();
   assert.equal(
@@ -103,7 +109,7 @@ exports.run = async ({
   await click("复制本期记录");
   await check(
     "clipboard failure is recoverable",
-    "document.querySelector('.review-filters .copy-text').innerText.includes('失败')&&copies.length===3",
+    "document.querySelector('[aria-label=复制本期记录]').innerText.includes('失败')&&copies.length===3",
   );
   await js("window.denyCopy=false");
   await click("复制本期记录");

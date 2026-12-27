@@ -42,7 +42,9 @@ export function DraftHistory({
               record={r}
               withDate
               selectedId={selectedId}
-              onOpen={(record) => openRecord(record, sequence, false, true)}
+              onOpen={(record) =>
+                openRecord(record, sequence, { kind: "originals" })
+              }
             />
           ))}
         </div>

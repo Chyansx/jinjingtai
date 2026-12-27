@@ -174,7 +174,7 @@ test("跨库请求不能读取同名来源、查阅整理材料或写入其他�
   assert.equal(call('candidate',id,current).value.items[0].title,'新库');
   assert.equal(call('job-materials',job,current).value.items[0].title,'新库');
   assert.equal(call('view-state-save',S.day(),current).ok,true);
-  assert.equal(call('view-state',current).value.date,S.day());
+  assert.deepEqual(call('view-state',current).value,{date:S.day(),workday:S.day()});
 `,
   ));
 

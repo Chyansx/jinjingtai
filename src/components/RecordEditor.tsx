@@ -1,4 +1,5 @@
 import type { WorkspaceContext } from "../useWorkspace";
+import { useLayoutEffect, useRef } from "react";
 import type { RecordItem } from "../model";
 import { ProjectPicker } from "./ProjectPicker";
 import { connected } from "../workspace-runtime";
@@ -28,8 +29,19 @@ export function RecordEditor({
   | "formError"
 > & { record: RecordItem }) {
   const focusChange = drawer?.mode === "add" && !!r.title.trim();
+  const form = useRef<HTMLFormElement>(null);
+  useLayoutEffect(() => {
+    if (formError) {
+      const field = form.current?.querySelector<HTMLElement>(
+        '[aria-invalid="true"]',
+      );
+      field?.focus({ preventScroll: true });
+      field?.scrollIntoView({ block: "nearest" });
+    }
+  }, [formError]);
   return (
     <form
+      ref={form}
       id="record-form"
       noValidate
       aria-describedby={formError ? "record-error" : undefined}

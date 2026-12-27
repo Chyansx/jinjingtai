@@ -16,10 +16,19 @@ export const emptySearch: SearchQuery = {
   historical: false,
 };
 
-type Response = { store: Store; result: SearchPage | null; error: string };
+type Response = {
+  store: Store;
+  result: SearchPage | null;
+  error: string;
+  anchor: string;
+};
 
 /** Keep a single worker for the current immutable library snapshot. */
-export function useLocalSearch(store: Store, open: boolean) {
+export function useLocalSearch(
+  store: Store,
+  open: boolean,
+  selection?: string,
+) {
   const [query, setQuery] = useState(emptySearch);
   const [requestedPage, setRequestedPage] = useState(0);
   const [response, setResponse] = useState<Response | null>(null);
@@ -27,7 +36,23 @@ export function useLocalSearch(store: Store, open: boolean) {
   const request = useRef(0);
   const anchor = useRef("");
   const debounce = useRef(false);
-  const current = response?.store === store ? response : null;
+  // A reader can browse another page without selecting a record. Resume
+  // following when the record changes. Keep the dialog's own anchor intact.
+  const [browsingFor, setBrowsingFor] = useState<string>();
+  useEffect(() => setBrowsingFor(undefined), [selection]);
+  const target = selection
+    ? browsingFor === selection
+      ? ""
+      : `record:${selection}`
+    : anchor.current;
+  const current =
+    response?.store === store &&
+    (!target ||
+      response.anchor === target ||
+      response.error ||
+      response.result?.results.some((r) => `${r.kind}:${r.id}` === target))
+      ? response
+      : null;
   const result = current?.result;
   const error = current?.error;
   const invalidRange = !!(query.start && query.end && query.start > query.end);
@@ -44,14 +69,19 @@ export function useLocalSearch(store: Store, open: boolean) {
   }, [store]);
 
   useEffect(() => {
-    if (!open || !pending) return;
+    if ((!open && !selection) || !pending) return;
     const id = ++request.current;
     function fail(failed: Worker | null) {
       if (failed !== worker.current) return;
       failed?.terminate();
       worker.current = null;
       if (id === request.current)
-        setResponse({ store, result: null, error: "暂时无法搜索本地资料。" });
+        setResponse({
+          store,
+          result: null,
+          error: "暂时无法搜索本地资料。",
+          anchor: target,
+        });
     }
     const timer = setTimeout(
       () => {
@@ -70,14 +100,19 @@ export function useLocalSearch(store: Store, open: boolean) {
               return;
             debounce.current = false;
             setRequestedPage(data.result.page);
-            setResponse({ store, result: data.result, error: "" });
+            setResponse({
+              store,
+              result: data.result,
+              error: "",
+              anchor: target,
+            });
           };
           w.postMessage({
             store: initial ? store : undefined,
             query,
             page: requestedPage,
             requestId: id,
-            anchor: anchor.current,
+            anchor: target,
           });
         } catch {
           fail(worker.current);
@@ -89,11 +124,12 @@ export function useLocalSearch(store: Store, open: boolean) {
       clearTimeout(timer);
       request.current++;
     };
-  }, [open, pending, store, query, requestedPage]);
+  }, [open, pending, store, query, requestedPage, selection, target]);
 
   function changePage(page: number) {
     request.current++;
-    anchor.current = "";
+    if (selection) setBrowsingFor(selection);
+    else anchor.current = "";
     debounce.current = false;
     setResponse(null);
     setRequestedPage(page);

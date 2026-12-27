@@ -67,7 +67,7 @@ export function useWorkspaceEvents(events: WorkspaceEvents) {
       !event.shiftKey &&
       (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
       document.activeElement?.matches(
-        ".detail-drawer:not(.editing-drawer),.reader-navigation button",
+        ".detail-drawer:not(.editing-drawer),.reader-navigation button,.reader-find button",
       ) &&
       !window.getSelection()?.toString()
     ) {

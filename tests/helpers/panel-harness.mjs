@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import * as model from "../../src/model.ts";
 import * as personal from "../../src/personal-workspace.ts";
@@ -81,7 +81,10 @@ export function panelHarness(file, props) {
     Fragment: Symbol("Fragment"),
   };
   const loaded = new Map();
-  function load(name) {
+  function load(
+    name,
+    parent = new URL("../../src/components/", import.meta.url),
+  ) {
     if (name === "react") return react;
     if (name === "react/jsx-runtime") return runtime;
     if (name === "@phosphor-icons/react")
@@ -94,26 +97,18 @@ export function panelHarness(file, props) {
     if (name === "../personal-workspace") return personal;
     if (name === "../project-display") return projectDisplay;
     if (name === "./Controls") return { Action };
-    const filename =
-      name === "./usePersonalEditor"
-        ? "usePersonalEditor.ts"
-        : name === "./ReferenceHistory"
-          ? "ReferenceHistory.tsx"
-          : name === "./RecordPreview"
-            ? "RecordPreview.tsx"
-            : name;
-    if (loaded.has(filename)) return loaded.get(filename);
+    const path = new URL(name, parent);
+    const file = /\.tsx?$/.test(path.pathname)
+      ? path
+      : [".ts", ".tsx"]
+          .map((extension) => new URL(path.href + extension))
+          .find((candidate) => existsSync(candidate));
+    if (!file) throw new Error(`无法加载 ${name}，引用位置为 ${parent.href}`);
+    if (loaded.has(file.href)) return loaded.get(file.href);
     const module = { exports: {} };
-    const source = readFileSync(
-      new URL(
-        filename.startsWith("../")
-          ? `../../src/${filename.slice(3)}`
-          : `../../src/components/${filename}`,
-        import.meta.url,
-      ),
-      "utf8",
-    );
+    const source = readFileSync(file, "utf8");
     const output = transpileModule(source, {
+      fileName: file.pathname,
       compilerOptions: {
         module: ModuleKind.CommonJS,
         target: ScriptTarget.ES2022,
@@ -121,11 +116,11 @@ export function panelHarness(file, props) {
       },
     }).outputText;
     new Function("require", "module", "exports", output)(
-      load,
+      (specifier) => load(specifier, file),
       module,
       module.exports,
     );
-    loaded.set(filename, module.exports);
+    loaded.set(file.href, module.exports);
     return module.exports;
   }
   const Panel = load(file)[file.replace(/^\.\.\//, "").replace(/\.tsx?$/, "")];

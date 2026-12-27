@@ -24,6 +24,7 @@ export function WorkspaceSidebar({
   returnToSource,
   searchButtonRef,
   launchSearch,
+  searchSelection,
   modalOpen,
   compactNavigation,
   setCompactNavigation,
@@ -36,6 +37,7 @@ export function WorkspaceSidebar({
   | "returnToSource"
   | "searchButtonRef"
   | "launchSearch"
+  | "searchSelection"
   | "modalOpen"
   | "compactNavigation"
   | "setCompactNavigation"
@@ -51,14 +53,15 @@ export function WorkspaceSidebar({
           ref={searchButtonRef}
           aria-label="搜索本地资料"
           title="搜索本地资料"
-          className="nav-item search-launch"
+          className={`nav-item search-launch ${searchSelection ? "selected ink-selected" : ""}`}
+          aria-current={searchSelection ? "page" : undefined}
           onClick={launchSearch}
         >
           <MagnifyingGlass />
           <span>搜索</span>
         </button>
         {destinations.map(([label, Icon]) => {
-          const selected = mainPage === label;
+          const selected = !searchSelection && mainPage === label;
           return (
             <button
               key={label}
@@ -72,7 +75,7 @@ export function WorkspaceSidebar({
             </button>
           );
         })}
-        {returnLabel && (
+        {returnLabel && !searchSelection && (
           <button
             className="nav-item return-link"
             aria-keyshortcuts="Alt+ArrowLeft"
@@ -96,8 +99,10 @@ export function WorkspaceSidebar({
       />
       <div className="sidebar-bottom">
         <button
-          className={`nav-item ${mainPage === "设置" ? "selected ink-selected" : ""}`}
-          aria-current={mainPage === "设置" ? "page" : undefined}
+          className={`nav-item ${!searchSelection && mainPage === "设置" ? "selected ink-selected" : ""}`}
+          aria-current={
+            !searchSelection && mainPage === "设置" ? "page" : undefined
+          }
           title={compactNavigation ? "设置" : undefined}
           onClick={() => go("设置")}
         >

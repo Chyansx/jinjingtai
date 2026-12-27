@@ -65,6 +65,20 @@ exports.run = async ({
     "continuous reading crosses page 50 to 51",
     `document.querySelector('.record-title')?.textContent===${JSON.stringify(title)}`,
   );
+  await until(
+    "the split list follows the current record onto page two without taking focus",
+    `document.querySelector('.search-pane .dialog-actions')?.textContent.includes('2 / 3') && document.querySelector('.search-result[aria-current] strong')?.textContent===${JSON.stringify(title)} && document.activeElement.matches('.detail-drawer')`,
+  );
+  await click("下一页");
+  await until(
+    "browsing a different page in the split list does not replace the open record",
+    `document.querySelector('.search-pane .dialog-actions')?.textContent.includes('3 / 3')&&document.activeElement===document.querySelector('.search-result')&&document.querySelector('.record-title').textContent===${JSON.stringify(title)}`,
+  );
+  await click("下一条记录");
+  await until(
+    "continuing in the reader resumes following it on page two",
+    "document.querySelector('.search-pane .dialog-actions')?.textContent.includes('2 / 3')&&document.querySelector('.search-result[aria-current] strong')?.textContent===document.querySelector('.record-title').textContent",
+  );
   await click("关闭详情");
   await until(
     "closing detail restores the original result and keyboard focus",

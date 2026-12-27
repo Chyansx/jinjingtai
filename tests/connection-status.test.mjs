@@ -102,6 +102,16 @@ test("历史接收错误不代表当前连接失效，当前故障与未注明�
   assert.deepEqual(status, before);
 });
 
+test("未完成收尾与接收中断都能按日核对，正在工作的对话不触发异常", () => {
+  const at = "2026-10-13T10:01:00+08:00";
+  const turns = ["working", "unfinished", "interrupted", "no_change"].map(
+    (state) => ({ state, at }),
+  );
+  const status = connectionStatus(capture({ turns }));
+  assert.deepEqual(status.issues, [turns[1], turns[2]]);
+  assert.equal(status.hasError, false);
+});
+
 test("本日最近接收失败保留提醒，后续收到记录后不继续催办旧错误", () => {
   const status = capture({
     stages: [stage("bound")],

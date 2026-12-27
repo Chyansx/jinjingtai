@@ -78,9 +78,9 @@ test("空白工作日预览沿用可读日期和发生顺序，不把已撤回�
     date,
   );
   assert.deepEqual(result, [
-    { date: past, title: "最近发生", project: "p" },
-    { date: "2026-10-03", title: "当日心得", project: undefined },
-    { date: earlier, title: "查看当日历史记录", project: undefined },
+    { date: past, title: "最近发生", record: s.records[1] },
+    { date: "2026-10-03", title: "当日心得", record: undefined },
+    { date: earlier, title: "查看当日历史记录", record: undefined },
   ]);
 });
 

@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from "react";
 import {
+  ArrowDownRight,
   CheckCircle,
   PauseCircle,
   Plugs,
@@ -55,6 +56,15 @@ export function ConnectionSettings({
   } = status;
   const metadataErrors = capture?.metadataHealth?.errors || [];
   const messages = [...new Set(errors.map(connectionErrorMessage))];
+  if (hasError && !messages.length)
+    messages.push(
+      metadataErrors.some((error) => error.folder !== "jobs")
+        ? "部分资料文件需要检查，原文件保留。"
+        : `${sourceHealthMessage(capture?.sourceHealth?.error)}。已有资料仍可阅读和编辑。`,
+    );
+  const recentMessages = [
+    ...new Set(recentErrors.map((event) => connectionErrorMessage(event.code))),
+  ];
   const StateIcon = hasError
     ? WarningCircle
     : installed && config?.paused
@@ -71,7 +81,8 @@ export function ConnectionSettings({
     if (target) target.open = true;
     requestAnimationFrame(() => {
       const summary = target?.querySelector("summary");
-      summary?.scrollIntoView({ block: "nearest" });
+      // Reveal the explanation and recovery action, not just the heading.
+      summary?.scrollIntoView({ block: "start" });
       summary?.focus({ preventScroll: true });
     });
   };
@@ -229,24 +240,20 @@ export function ConnectionSettings({
         </div>
         {(hasError || recentErrors.length > 0) && (
           <div className="settings-alert" role="alert">
-            {messages.map((message) => (
-              <p key={message}>{message}</p>
-            ))}
-            {!!recentErrors.length && (
-              <p>最近有工作记录接收失败，已保存内容保留。</p>
-            )}
-            {hasError && !messages.length && (
-              <p>
-                {metadataErrors.some((error) => error.folder !== "jobs")
-                  ? "部分资料文件需要检查，原文件保留。"
-                  : `${sourceHealthMessage(capture?.sourceHealth?.error)}；已有资料仍可阅读和编辑。`}
-              </p>
-            )}
+            <div>
+              {messages.map((message) => (
+                <p key={message}>{message}</p>
+              ))}
+              {!!recentErrors.length && (
+                <p>最近有工作记录接收失败，已保存内容保留。</p>
+              )}
+            </div>
             <button
               className="text-button"
               onClick={() => reveal(".connection-diagnostics")}
             >
               查看原因
+              <ArrowDownRight aria-hidden="true" />
             </button>
           </div>
         )}
@@ -261,6 +268,7 @@ export function ConnectionSettings({
               }}
             >
               查看未保存结果
+              <ArrowDownRight aria-hidden="true" />
             </button>
           </div>
         )}
@@ -322,17 +330,30 @@ export function ConnectionSettings({
             连接诊断{inspectionDate ? ` · ${inspectionDate}` : ""}
           </summary>
           <div className="setting-row">
-            <p>
-              {hasError
-                ? "连接存在异常，请按上方提示处理。"
-                : issues.length
-                  ? "部分历史记录存在漏记或中断，可在下方核对。"
-                  : !installed
-                    ? "尚未连接，暂无采集结果。"
-                    : !lastStage
-                      ? "尚未收到真实工作记录。"
-                      : "已收到工作记录，可在下方查看接收详情。"}
-            </p>
+            <div>
+              {messages.map((message) => (
+                <p key={message}>{message}</p>
+              ))}
+              {!!recentMessages.length && (
+                <>
+                  <strong>最近接收失败</strong>
+                  {recentMessages.map((message) => (
+                    <p key={message}>{message}</p>
+                  ))}
+                </>
+              )}
+              {!hasError && !recentMessages.length && (
+                <p>
+                  {issues.length
+                    ? "部分工作需要核对，请查看接收情况。"
+                    : !installed
+                      ? "尚未连接，暂无采集结果。"
+                      : !lastStage
+                        ? "尚未收到真实工作记录。"
+                        : "已收到工作记录，可在下方查看接收详情。"}
+                </p>
+              )}
+            </div>
             <button disabled={!!busy} onClick={refresh}>
               重新检查
             </button>

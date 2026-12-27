@@ -1,4 +1,5 @@
 import { X } from "@phosphor-icons/react";
+import { useEffect, useState } from "react";
 import { IconButton } from "./Controls";
 import type { WorkspaceContext } from "../useWorkspace";
 
@@ -8,28 +9,44 @@ export function WorkspaceNotice({
   page,
   date,
   modalOpen,
-  receipt = false,
+  viewSavedRecord,
 }: Pick<
   WorkspaceContext,
-  "notice" | "setNotice" | "page" | "date" | "modalOpen"
-> & { receipt?: boolean }) {
-  if (
-    !notice ||
+  "notice" | "setNotice" | "page" | "date" | "modalOpen" | "viewSavedRecord"
+>) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const hidden =
     modalOpen ||
-    receipt !== !!notice.savedOn ||
-    (notice.savedOn && notice.savedOn !== page) ||
-    (notice.resultDate && page === "今日" && date === notice.resultDate)
-  )
-    return null;
+    !notice ||
+    (notice.resultDate && page === "今日" && date === notice.resultDate);
+  useEffect(() => {
+    if (hidden) {
+      setHovered(false);
+      setFocused(false);
+    }
+  }, [hidden]);
+  useEffect(() => {
+    if (!notice || notice.undo || modalOpen || hovered || focused) return;
+    const brief = notice.savedOn && !notice.action && !notice.savedRecordId;
+    const timer = window.setTimeout(() => setNotice(null), brief ? 3000 : 8000);
+    return () => window.clearTimeout(timer);
+  }, [notice, modalOpen, hovered, focused, setNotice]);
+  if (hidden || !notice) return null;
+  const action = notice.savedRecordId ? viewSavedRecord : notice.action;
   return (
-    <div className={receipt ? "save-receipt" : "toast"} role="status">
+    <div
+      className={notice.savedOn ? "save-receipt" : "toast"}
+      role="status"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+    >
       <span>{notice.text}</span>
-      {notice.action && (
-        <button
-          data-saved-record={notice.savedRecordId}
-          onClick={notice.action}
-        >
-          {notice.label}
+      {action && (
+        <button data-saved-record={notice.savedRecordId} onClick={action}>
+          {notice.savedRecordId ? "查看记录" : notice.label}
         </button>
       )}
       {notice.undo && (

@@ -242,12 +242,13 @@ test("详情返回按最新记录解析并保留序列，切库或不可读时�
     recordId: "r",
     sequence: ["r", "other"],
     expanded: true,
-    fromSearch: true,
+    source: { kind: "search", text: "最新", evidence: true },
   };
   const latest = { ...store, records: [{ ...record, title: "最新标题" }] };
   const reading = restoreRecordReading(latest, "a", context);
   assert.equal(reading.record.title, "最新标题");
   assert.deepEqual(reading.sequence, context.sequence);
+  assert.deepEqual(reading.source, context.source);
   assert.equal(restoreRecordReading(latest, "b", context), null);
   assert.equal(
     restoreRecordReading(

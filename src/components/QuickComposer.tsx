@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import {
   ArrowElbowDownLeft,
   ArrowsOutSimple,
@@ -15,6 +15,8 @@ export function QuickComposer({
   date,
   today,
   project,
+  quickProject,
+  setQuickProject,
   drawer,
   noteEdit,
   libraryFailure,
@@ -32,6 +34,8 @@ export function QuickComposer({
   | "date"
   | "today"
   | "project"
+  | "quickProject"
+  | "setQuickProject"
   | "drawer"
   | "noteEdit"
   | "libraryFailure"
@@ -44,7 +48,6 @@ export function QuickComposer({
   | "formError"
   | "canCopyDraft"
 >) {
-  const [selection, setSelection] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const projectIds = useMemo(
     () => new Set(store.projects.map((p) => p.id)),
@@ -53,7 +56,7 @@ export function QuickComposer({
   const draft = drawer?.mode === "add" && drawer.inline ? drawer : null;
   const target =
     draft?.record.project ??
-    (projectIds.has(selection) ? selection : project?.id);
+    (projectIds.has(quickProject) ? quickProject : project?.id);
   const title = draft?.record.title ?? "";
   function expand(text?: ReturnType<typeof pastedRecord>) {
     if (!draft) return addRecord(date, target, text);
@@ -68,6 +71,7 @@ export function QuickComposer({
   const ready =
     !!title.trim() && !libraryFailure && !!target && projectIds.has(target);
   if (!draft && (libraryFailure || !project)) return null;
+  if (drawer?.mode === "add" && !draft) return null;
   // A full editor must go through the leave guard before it can be replaced.
   if (!draft && (drawer || noteEdit))
     return (
@@ -133,8 +137,8 @@ export function QuickComposer({
           commit={commitPersonal}
           selected={target ?? ""}
           choose={(id) => {
-            setSelection(id);
             if (draft) changeField("project", id);
+            else setQuickProject(id);
             input.current?.focus({ preventScroll: true });
           }}
         />

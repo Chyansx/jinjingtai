@@ -1,9 +1,8 @@
 import { useMemo, useState } from "react";
 import { CaretDown } from "@phosphor-icons/react";
 import { Action } from "./Controls";
-import { workingDay } from "../model";
 import { formatDate } from "../workspace-runtime";
-import type { Status, PreviewMaterial } from "../ipc-contract";
+import type { PreviewMaterial } from "../ipc-contract";
 import type { OrganizationScope } from "../useCaptureSession";
 import {
   filterScope,
@@ -141,13 +140,13 @@ function ProjectMaterials({
 
 export function OrganizationScopeDialog({
   scope,
-  capture,
+  incomplete,
   onStart,
   onClose,
   onInspect,
 }: {
   scope: OrganizationScope;
-  capture: Status | null;
+  incomplete: boolean;
   onStart: (ids: string[]) => void;
   onClose: () => void;
   onInspect: () => void;
@@ -169,15 +168,6 @@ export function OrganizationScopeDialog({
   ).length;
   const filtered = !!query.trim();
   const showFilter = scope.materials.length > 5 || groups.length > 3;
-  const incomplete = useMemo(
-    () =>
-      capture?.turns.some(
-        (t) =>
-          workingDay(Date.parse(t.at)) === scope.date &&
-          ["missing", "interrupted", "pending"].includes(t.state),
-      ),
-    [capture?.turns, scope.date],
-  );
   const toggle: Selection["toggle"] = (materials, checked, individual) => {
     setSelected((prior) => {
       if (individual && checked && materials.length === 1)

@@ -12,7 +12,7 @@ exports.run = async ({
   reload,
   shot,
 }) => {
-  const initial = S.personal();
+  const beforePreview = S.personal();
   assert.equal(S.config().disconnected, true);
   const input = ".quick-compose input";
   const key = (key, extra = {}) =>
@@ -38,9 +38,50 @@ exports.run = async ({
   await click("工作台");
   await until(
     "offline writing starts with recent dates and no automatic collection",
-    "document.querySelectorAll('.recent-days button').length===3 && document.querySelector('.capture-link')?.textContent==='未连接 Codex' && !document.querySelector('.day-actions .ink-button')",
+    "document.querySelectorAll('.recent-days .date-link').length===3 && document.querySelector('.capture-link')?.textContent==='未连接 Codex' && !document.querySelector('.day-actions .ink-button')",
   );
   await shot("empty");
+  const recent = ".recent-day [data-record-id=names]";
+  await js(`document.querySelector('${recent}').focus()`);
+  await key("ArrowDown");
+  await check(
+    "the keyboard moves between recent titles independently of the dates",
+    "document.activeElement.dataset.recordId==='print'",
+  );
+  await key("Home");
+  await js("document.activeElement.click()");
+  await until(
+    "a title opens its actual record while the workday stays on today",
+    "document.querySelector('.record-title')?.textContent==='补全南岸沿线的三处旧地名' && !document.querySelector('.return-today')",
+  );
+  await click("下一条记录");
+  await check(
+    "continuous reading follows the list of recent previews",
+    "document.querySelector('.record-title')?.textContent==='筛选装帧样纸' && document.querySelector('.recent-day .selected')?.dataset.recordId==='print'",
+  );
+  assert.deepEqual(S.personal(), beforePreview);
+  await click("编辑记录");
+  await fill(".title-input", "为折页筛选装帧样纸");
+  await click("保存修改");
+  await click("关闭详情");
+  await until(
+    "editing an earlier entry leaves the reader at its original starting point",
+    `document.activeElement.matches('${recent}') && document.querySelector('.recent-days').innerText.includes('为折页筛选装帧样纸') && !document.querySelector('.return-today')`,
+  );
+  const initial = S.personal();
+  assert.equal(initial.revision, beforePreview.revision + 1);
+  await js(
+    "(()=>{const link=document.querySelector('.recent-days .date-link');link.focus();link.click()})()",
+  );
+  await until(
+    "the date still opens the full day, including its handwritten reflection",
+    "!!document.querySelector('.day-notes') && !!document.querySelector('.progress-section [data-record-id=names]')",
+  );
+  await click("返回原日期");
+  await until(
+    "returning from a whole day restores the date link",
+    "document.activeElement.matches('.recent-days .date-link') && !!document.querySelector('.quick-compose input')",
+  );
   const photo = "校对老码头的历史照片",
     caption = "对照 1986 年的河道图，把三张照片标注到对应的河段。";
   await js("document.querySelector('.quick-compose input').focus()");
@@ -222,6 +263,40 @@ exports.run = async ({
     created.store.projects.at(-1).id,
   );
   assert.equal(updated.store.records.at(-1).title, "装订第一册样书");
+  await click("关闭详情");
+  await until(
+    "a project chosen in full details carries into the next blank quick entry",
+    "document.activeElement.matches('.quick-compose input') && !document.activeElement.value && document.querySelector('.quick-compose .project-picker').innerText==='装订试验'",
+  );
+  await begin("暂时切换到其他项目");
+  await openPicker("记录到项目");
+  await fill(projectSearch, "手作");
+  await key("Enter");
+  await check(
+    "changing the project of the current draft is visible before saving",
+    "document.querySelector('.quick-compose .project-picker').innerText==='手作笔记'",
+  );
+  await key("Escape");
+  await click("放弃修改");
+  await until(
+    "discarding the draft retains the previous saved project and cursor",
+    "document.activeElement.matches('.quick-compose input') && document.querySelector('.quick-compose .project-picker').innerText==='装订试验'",
+  );
+  assert.deepEqual(S.personal(), updated);
+  await begin("补印折页封面");
+  await js("document.querySelector('.quick-compose .ink-button').focus()");
+  await click("保存");
+  await until(
+    "the save button resumes writing just like pressing Enter",
+    "document.activeElement.matches('.quick-compose input') && !document.activeElement.value",
+  );
+  const final = S.personal();
+  assert.equal(final.revision, updated.revision + 1);
+  assert.equal(
+    final.store.records.at(-1).project,
+    created.store.projects.at(-1).id,
+  );
+  assert.equal(final.store.records.at(-1).title, "补印折页封面");
   assert.equal(S.config().disconnected, true);
   assert.equal(S.list("jobs").length, 0);
   report.checks.push(
